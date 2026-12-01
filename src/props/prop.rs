@@ -253,6 +253,21 @@ impl Prop {
         self
     }
 
+    /// Send the once prop even if the client already has it, when `condition` holds.
+    pub fn fresh_if(self, condition: bool) -> Self {
+        if condition { self.fresh() } else { self }
+    }
+
+    /// Apply `f` to the prop when `condition` holds.
+    ///
+    /// ```
+    /// let should_refresh = true;
+    /// let plans = inertia::once(async || ["basic", "pro"]).when(should_refresh, inertia::Prop::fresh);
+    /// ```
+    pub fn when(self, condition: bool, f: impl FnOnce(Self) -> Self) -> Self {
+        if condition { f(self) } else { self }
+    }
+
     fn once_options(&mut self) -> &mut Once {
         self.options.once.get_or_insert_with(Once::default)
     }

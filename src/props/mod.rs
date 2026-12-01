@@ -344,6 +344,25 @@ where
     lazy(callback).once()
 }
 
+/// A prop whose value is JSON `null`.
+///
+/// Use this when a conditional expression returns a [`Prop`] on one branch
+/// (such as [`once`] or [`lazy`]) and `null` on the other:
+///
+/// ```
+/// let signed_in = false;
+/// let props = inertia::props! {
+///     user => if signed_in {
+///         inertia::once(async || "Taylor")
+///     } else {
+///         inertia::null()
+///     },
+/// };
+/// ```
+pub fn null() -> Prop {
+    Prop::from_source(Source::Value(Value::Null))
+}
+
 /// A prop that is sent with every response, even partial reloads that
 /// didn't ask for it.
 pub fn always(value: impl IntoProp) -> Prop {

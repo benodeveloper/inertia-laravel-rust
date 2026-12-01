@@ -64,7 +64,7 @@ pub use crate::json::{encode_big_integers, html_safe_json};
 pub use crate::page::{ChannelType, LiveChannel, LiveListener, LiveState, Metadata, OnceState, Page, ScrollState};
 pub use crate::props::{
     IntoProp, IntoProps, Prop, PropError, Props, ProvidesScrollMetadata, ScrollMetadata, always, broadcast_props,
-    deep_merge, defer, lazy, live, merge, once, optional, scroll, scroll_with, try_lazy,
+    deep_merge, defer, lazy, live, merge, null, once, optional, scroll, scroll_with, try_lazy,
 };
 pub use crate::protocol::redirect;
 pub use crate::request::Request;

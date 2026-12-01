@@ -380,6 +380,55 @@ async fn once_props_are_skipped_when_the_client_has_them() {
 }
 
 #[tokio::test]
+async fn conditional_prop_modifiers_only_apply_when_their_condition_holds() {
+    let page = resolve(
+        visit(&[("x-inertia-except-once-props", "refreshed,cached,plain,deferred,eager")]).render(
+            "Users",
+            props! {
+                refreshed => inertia::once(async || 1).fresh_if(true),
+                cached => inertia::once(async || 2).fresh_if(false),
+                plain => inertia::lazy(async || 3).fresh_if(false),
+                deferred => inertia::lazy(async || 4).when(true, inertia::Prop::deferred),
+                eager => inertia::lazy(async || 5).when(false, |_| panic!("when(false) must not run its closure")),
+            },
+        ),
+    )
+    .await;
+
+    assert_eq!(page.props["refreshed"], 1);
+    assert!(page.props.get("cached").is_none());
+    assert_eq!(page.props["plain"], 3);
+    assert!(
+        !page.metadata.once_props.contains_key("plain"),
+        "fresh_if(false) must not mark a non-once prop as once"
+    );
+    assert!(page.props.get("deferred").is_none());
+    assert_eq!(page.metadata.deferred_props["default"], ["deferred"]);
+    assert_eq!(page.props["eager"], 5);
+}
+
+#[tokio::test]
+async fn null_prop_unifies_with_other_props_and_supports_modifiers() {
+    let build = |signed_in: bool| {
+        props! {
+            user => if signed_in {
+                inertia::once(async || "Taylor")
+            } else {
+                inertia::null()
+            },
+            banner => inertia::null().always(),
+        }
+    };
+
+    let guest = resolve(reload(&[("x-inertia-partial-data", "user")]).render("Users", build(false))).await;
+    assert_eq!(guest.props["user"], serde_json::Value::Null);
+    assert_eq!(guest.props["banner"], serde_json::Value::Null);
+
+    let member = resolve(visit(&[]).render("Users", build(true))).await;
+    assert_eq!(member.props["user"], "Taylor");
+}
+
+#[tokio::test]
 async fn scroll_props_carry_pagination_metadata() {
     let props = || {
         props! {

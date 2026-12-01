@@ -91,7 +91,8 @@ impl Inertia {
     /// Render a page component.
     ///
     /// `props` may be [`Props`], usually built with [`props!`](crate::props!),
-    /// or any `Serialize` type that serializes to an object, such as a struct.
+    /// any `Serialize` type that serializes to an object (such as a struct), or
+    /// `()` when the page has no props of its own.
     pub fn render(&self, component: impl Into<String>, props: impl IntoProps) -> Response {
         Response::new(self.clone(), component.into(), props.into_props())
     }
