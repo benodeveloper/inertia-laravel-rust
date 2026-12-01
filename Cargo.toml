@@ -1,6 +1,6 @@
 [package]
 name = "inertia-laravel-rust"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "The Inertia.js server-side protocol for Rust, with a framework-agnostic core and an Axum adapter"
