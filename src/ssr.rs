@@ -1,12 +1,14 @@
 //! Server-side rendering.
 
+#[cfg(feature = "ssr")]
+use std::fmt;
 use std::future::Future;
 #[cfg(feature = "ssr")]
 use std::path::PathBuf;
 #[cfg(feature = "ssr")]
-use std::sync::OnceLock;
-#[cfg(feature = "ssr")]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(feature = "ssr")]
+use std::sync::{Arc, OnceLock};
 #[cfg(feature = "ssr")]
 use std::time::Duration;
 
@@ -53,7 +55,7 @@ impl<G: Gateway> DynGateway for G {
 /// Otherwise they're sent to the production SSR server's `/render` endpoint,
 /// started with `node bootstrap/ssr/app.js`.
 #[cfg(feature = "ssr")]
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct HttpGateway {
     url: String,
     hot_file: Option<PathBuf>,
@@ -62,7 +64,11 @@ pub struct HttpGateway {
     except: Vec<String>,
     enabled: bool,
     client: reqwest::Client,
+    headers: Option<Arc<AddHeaders>>,
 }
+
+#[cfg(feature = "ssr")]
+type AddHeaders = dyn Fn(&mut http::HeaderMap) + Send + Sync;
 
 #[cfg(feature = "ssr")]
 impl Default for HttpGateway {
@@ -83,6 +89,7 @@ impl HttpGateway {
             except: Vec::new(),
             enabled: true,
             client: default_client(),
+            headers: None,
         }
     }
 
@@ -134,6 +141,15 @@ impl HttpGateway {
     /// Set the request timeout.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.client = client(timeout);
+        self
+    }
+
+    /// Add headers to every render request, such as a W3C `traceparent` so
+    /// the SSR server's spans join the trace of the request being rendered.
+    ///
+    /// The callback runs inside the render, so it sees the current tracing span.
+    pub fn headers_with(mut self, add: impl Fn(&mut http::HeaderMap) + Send + Sync + 'static) -> Self {
+        self.headers = Some(Arc::new(add));
         self
     }
 
@@ -194,7 +210,12 @@ impl Gateway for HttpGateway {
 
         let url = self.endpoint(request)?;
 
-        let response = match self.client.post(&url).json(page).send().await {
+        let mut headers = http::HeaderMap::new();
+        if let Some(add) = &self.headers {
+            add(&mut headers);
+        }
+
+        let response = match self.client.post(&url).headers(headers).json(page).send().await {
             Ok(response) => response,
             Err(error) => {
                 // Warn once to avoid flooding logs while the SSR server is unavailable...
@@ -222,6 +243,21 @@ impl Gateway for HttpGateway {
                 None
             }
         }
+    }
+}
+
+#[cfg(feature = "ssr")]
+impl fmt::Debug for HttpGateway {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpGateway")
+            .field("url", &self.url)
+            .field("hot_file", &self.hot_file)
+            .field("bundle", &self.bundle)
+            .field("watch", &self.watch)
+            .field("except", &self.except)
+            .field("enabled", &self.enabled)
+            .field("headers", &self.headers.is_some())
+            .finish_non_exhaustive()
     }
 }
 
